@@ -12,6 +12,25 @@ TaskFlow is a FastAPI application built incrementally to demonstrate platform-en
 - Verified the application locally with Uvicorn.
 - Used FastAPI's generated Swagger UI at `http://localhost:8000/docs`.
 
+### Sprint 2: PostgreSQL task management
+
+- Added PostgreSQL persistence with SQLAlchemy.
+- Created and applied an Alembic migration for the `tasks` table.
+- Implemented create, list, retrieve, update, and delete task endpoints.
+- Updated `GET /health` to verify database connectivity.
+
+![Sprint 2 Swagger UI](screenshots/sprint-2/swagger-crud-api.png)
+
+### Sprint 3: Containerized local environment
+
+- Packaged the API with Docker.
+- Added Docker Compose to run the API and PostgreSQL together.
+- Added database and API health checks.
+- Applied Alembic migrations automatically when the API container starts.
+- Verified the API and PostgreSQL containers run successfully together.
+
+![Sprint 3 Docker Compose running](screenshots/sprint-3/docker-compose-running.png)
+
 ## Prerequisites
 
 - Python 3.12 or later
@@ -62,6 +81,31 @@ uvicorn app.main:app --reload
 | `DELETE` | `/tasks/{task_id}` | Deletes a task |
 
 Interactive API documentation is available at `http://localhost:8000/docs`.
+
+## Run with Docker
+
+Docker Compose starts the API and an isolated PostgreSQL container. It does not use the
+locally installed PostgreSQL database.
+
+```powershell
+docker compose up --build
+```
+
+After both services are healthy, open `http://localhost:8000/docs`.
+
+Use these commands to inspect or stop the local container environment:
+
+```powershell
+docker compose ps
+docker compose logs -f
+docker compose down
+```
+
+To remove the Docker PostgreSQL data volume and start with an empty database, run:
+
+```powershell
+docker compose down -v
+```
 
 ## Example task
 

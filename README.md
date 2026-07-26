@@ -31,6 +31,15 @@ TaskFlow is a FastAPI application built incrementally to demonstrate platform-en
 
 ![Sprint 3 Docker Compose running](screenshots/sprint-3/docker-compose-running.png)
 
+### Sprint 4: Infrastructure as code
+
+- Provisioned Google Cloud infrastructure with Terraform in `asia-south1`.
+- Created the `taskflow-vpc` custom VPC and regional subnet.
+- Reserved secondary IP ranges for the future GKE cluster's Pods and Services.
+- Created the `taskflow-images` private Docker Artifact Registry repository.
+- Enabled the required Compute Engine and Artifact Registry APIs.
+- Validated the configuration with `terraform fmt`, `terraform validate`, and `terraform plan` before applying it.
+
 ## Prerequisites
 
 - Python 3.12 or later
@@ -106,6 +115,51 @@ To remove the Docker PostgreSQL data volume and start with an empty database, ru
 ```powershell
 docker compose down -v
 ```
+
+## Provision Google Cloud infrastructure
+
+Terraform provisions the TaskFlow VPC, GKE-ready subnet ranges, and Artifact Registry.
+Review the plan before applying it because `terraform apply` creates Google Cloud resources.
+
+```powershell
+cd terraform
+Copy-Item terraform.tfvars.example terraform.tfvars
+terraform init
+terraform fmt -check
+terraform validate
+terraform plan
+```
+
+Apply the reviewed plan:
+
+```powershell
+terraform apply
+```
+
+The resulting `artifact_registry_docker_url` output is used in a later sprint to push the
+TaskFlow container image. Terraform state remains local for this learning project and is
+ignored by Git. Before finishing the project or if you want to remove the created resources,
+run:
+
+```powershell
+terraform destroy
+```
+
+After provisioning, verify that the deployed state matches the configuration:
+
+```powershell
+terraform plan
+terraform output
+```
+
+The Artifact Registry output follows this pattern:
+
+```text
+REGION-docker.pkg.dev/PROJECT_ID/taskflow-images
+```
+
+Commit Terraform source files and `terraform/.terraform.lock.hcl`. Never commit local
+`terraform.tfvars`, Terraform state files, or credentials.
 
 ## Example task
 

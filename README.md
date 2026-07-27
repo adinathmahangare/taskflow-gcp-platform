@@ -38,7 +38,16 @@ TaskFlow is a FastAPI application built incrementally to demonstrate platform-en
 - Reserved secondary IP ranges for the future GKE cluster's Pods and Services.
 - Created the `taskflow-images` private Docker Artifact Registry repository.
 - Enabled the required Compute Engine and Artifact Registry APIs.
+- Granted the GKE node service account read access to the private image repository.
 - Validated the configuration with `terraform fmt`, `terraform validate`, and `terraform plan` before applying it.
+
+### Sprint 5: GKE deployment
+
+- Added an opt-in, single-node zonal GKE Standard cluster to the Terraform configuration.
+- Connected the cluster to the existing VPC-native GKE subnet ranges.
+- Added Kubernetes manifests for the API, an internal PostgreSQL service, and a ClusterIP service.
+- Used a Kubernetes Secret created locally rather than committing database credentials.
+- Used `kubectl port-forward` for local testing instead of creating a billable public load balancer.
 
 ## Prerequisites
 
@@ -160,6 +169,69 @@ REGION-docker.pkg.dev/PROJECT_ID/taskflow-images
 
 Commit Terraform source files and `terraform/.terraform.lock.hcl`. Never commit local
 `terraform.tfvars`, Terraform state files, or credentials.
+
+## Deploy to GKE
+
+The GKE cluster is disabled by default with `enable_gke = false`. This preserves the Sprint 4
+VPC and Artifact Registry without creating node costs. To create the cluster, update your local
+`terraform/terraform.tfvars` file:
+
+```hcl
+enable_gke = true
+```
+
+Review and apply the cluster plan:
+
+```powershell
+cd terraform
+terraform fmt -check
+terraform validate
+terraform plan
+terraform apply
+```
+
+Configure local cluster access and Docker authentication:
+
+```powershell
+gcloud container clusters get-credentials taskflow-gke --zone asia-south1-a --project project-577cb86a-a8ac-44b1-8f0
+gcloud auth configure-docker asia-south1-docker.pkg.dev
+```
+
+Build and publish the API image from the repository root:
+
+```powershell
+docker build -t asia-south1-docker.pkg.dev/project-577cb86a-a8ac-44b1-8f0/taskflow-images/taskflow-api:latest .
+docker push asia-south1-docker.pkg.dev/project-577cb86a-a8ac-44b1-8f0/taskflow-images/taskflow-api:latest
+```
+
+Create the non-committed development database secret and deploy the manifests:
+
+```powershell
+kubectl apply -f kubernetes/taskflow/namespace.yaml
+kubectl create secret generic taskflow-database --namespace taskflow --from-literal=POSTGRES_DB=taskflow --from-literal=POSTGRES_USER=taskflow --from-literal=POSTGRES_PASSWORD=taskflow --from-literal=DATABASE_URL='postgresql+psycopg://taskflow:taskflow@taskflow-postgres:5432/taskflow' --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -k kubernetes/taskflow
+kubectl rollout status deployment/taskflow-api --namespace taskflow
+```
+
+The PostgreSQL deployment uses `emptyDir` storage and is for learning only. Its data is lost if
+the PostgreSQL Pod is recreated.
+
+Verify the deployment and access it without a public load balancer:
+
+```powershell
+kubectl get pods,services --namespace taskflow
+kubectl port-forward service/taskflow-api 8080:8000 --namespace taskflow
+```
+
+Open `http://localhost:8080/docs` while port forwarding is running.
+
+To stop GKE costs while retaining the Sprint 4 VPC and Artifact Registry, set `enable_gke = false`
+in your local `terraform.tfvars`, then apply the change:
+
+```powershell
+cd terraform
+terraform apply
+```
 
 ## Example task
 

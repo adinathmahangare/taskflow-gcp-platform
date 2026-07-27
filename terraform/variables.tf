@@ -38,3 +38,27 @@ variable "repository_id" {
   description = "Artifact Registry Docker repository name."
   default     = "taskflow-images"
 }
+
+variable "enable_gke" {
+  type        = bool
+  description = "Creates the GKE cluster when true. Keep false to retain only low-cost Sprint 4 infrastructure."
+  default     = false
+}
+
+variable "cluster_name" {
+  type        = string
+  description = "Name of the zonal GKE cluster."
+  default     = "taskflow-gke"
+}
+
+variable "zone" {
+  type        = string
+  description = "Google Cloud zone for the cost-conscious zonal GKE cluster."
+  default     = "asia-south1-a"
+}
+
+variable "node_machine_type" {
+  type        = string
+  description = "Machine type for the single GKE node."
+  default     = "e2-medium"
+}

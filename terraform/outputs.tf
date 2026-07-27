@@ -22,3 +22,13 @@ output "subnet_name" {
   description = "Name of the TaskFlow subnet."
   value       = google_compute_subnetwork.taskflow.name
 }
+
+output "gke_cluster_name" {
+  description = "GKE cluster name when enable_gke is true."
+  value       = try(google_container_cluster.taskflow[0].name, null)
+}
+
+output "gke_cluster_zone" {
+  description = "GKE cluster zone when enable_gke is true."
+  value       = var.enable_gke ? var.zone : null
+}

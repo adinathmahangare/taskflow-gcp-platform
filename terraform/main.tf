@@ -1,8 +1,13 @@
 locals {
   required_services = toset([
     "artifactregistry.googleapis.com",
+    "container.googleapis.com",
     "compute.googleapis.com",
   ])
+}
+
+data "google_project" "taskflow" {
+  project_id = var.project_id
 }
 
 resource "google_project_service" "required" {
@@ -46,4 +51,71 @@ resource "google_artifact_registry_repository" "taskflow" {
   format        = "DOCKER"
 
   depends_on = [google_project_service.required]
+}
+
+resource "google_artifact_registry_repository_iam_member" "gke_nodes" {
+  location   = google_artifact_registry_repository.taskflow.location
+  repository = google_artifact_registry_repository.taskflow.name
+  role       = "roles/artifactregistry.reader"
+  member     = "serviceAccount:${data.google_project.taskflow.number}-compute@developer.gserviceaccount.com"
+  project    = var.project_id
+
+  depends_on = [google_artifact_registry_repository.taskflow]
+}
+
+resource "google_container_cluster" "taskflow" {
+  count = var.enable_gke ? 1 : 0
+
+  name                     = var.cluster_name
+  location                 = var.zone
+  network                  = google_compute_network.taskflow.id
+  subnetwork               = google_compute_subnetwork.taskflow.id
+  remove_default_node_pool = true
+  initial_node_count       = 1
+  deletion_protection      = false
+
+  networking_mode = "VPC_NATIVE"
+
+  ip_allocation_policy {
+    cluster_secondary_range_name  = "gke-pods"
+    services_secondary_range_name = "gke-services"
+  }
+
+  release_channel {
+    channel = "REGULAR"
+  }
+
+  workload_identity_config {
+    workload_pool = "${var.project_id}.svc.id.goog"
+  }
+
+  logging_config {
+    enable_components = ["SYSTEM_COMPONENTS"]
+  }
+
+  monitoring_config {
+    enable_components = ["SYSTEM_COMPONENTS"]
+  }
+
+  depends_on = [google_project_service.required]
+}
+
+resource "google_container_node_pool" "taskflow" {
+  count = var.enable_gke ? 1 : 0
+
+  name       = "taskflow-pool"
+  cluster    = google_container_cluster.taskflow[0].name
+  location   = var.zone
+  node_count = 1
+
+  management {
+    auto_repair  = true
+    auto_upgrade = true
+  }
+
+  node_config {
+    machine_type = var.node_machine_type
+    oauth_scopes = ["https://www.googleapis.com/auth/cloud-platform"]
+    tags         = ["taskflow-gke-node"]
+  }
 }

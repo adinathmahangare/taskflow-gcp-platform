@@ -1,0 +1,6 @@
+TaskFlow is deployed in namespace {{ .Release.Namespace }}.
+
+Run this command to access Swagger locally:
+  kubectl port-forward service/{{ include "taskflow.fullname" . }}-api 8080:{{ .Values.api.service.port }} --namespace {{ .Release.Namespace }}
+
+Then open http://localhost:8080/docs.

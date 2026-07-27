@@ -49,6 +49,14 @@ TaskFlow is a FastAPI application built incrementally to demonstrate platform-en
 - Used a Kubernetes Secret created locally rather than committing database credentials.
 - Used `kubectl port-forward` for local testing instead of creating a billable public load balancer.
 
+### Sprint 6: Helm packaging
+
+- Packaged the TaskFlow API and development PostgreSQL database into a reusable Helm chart.
+- Moved image, replica, service, resource, and secret settings into chart values.
+- Added standard Helm labels and templates to support consistent releases.
+- Used `helm lint`, `helm template`, and `helm upgrade --install` for chart validation and deployment.
+- Kept database credentials external to the chart through an existing Kubernetes Secret.
+
 ## Prerequisites
 
 - Python 3.12 or later
@@ -231,6 +239,37 @@ in your local `terraform.tfvars`, then apply the change:
 ```powershell
 cd terraform
 terraform apply
+```
+
+## Deploy with Helm
+
+Helm packages the TaskFlow Kubernetes resources as a versioned release. The chart does not create
+database credentials; create the development secret locally before installing the release.
+
+```powershell
+kubectl create namespace taskflow --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret generic taskflow-database --namespace taskflow --from-literal=POSTGRES_DB=taskflow --from-literal=POSTGRES_USER=taskflow --from-literal=POSTGRES_PASSWORD=taskflow --from-literal=DATABASE_URL='postgresql+psycopg://taskflow:taskflow@taskflow-postgres:5432/taskflow' --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Validate the chart locally before installing it:
+
+```powershell
+helm lint helm/taskflow
+helm template taskflow helm/taskflow --namespace taskflow -f helm/taskflow/values-dev.yaml
+```
+
+Install or upgrade the TaskFlow Helm release:
+
+```powershell
+helm upgrade --install taskflow helm/taskflow --namespace taskflow --create-namespace -f helm/taskflow/values-dev.yaml --wait
+```
+
+Inspect release history or roll back to the first revision when testing upgrades:
+
+```powershell
+helm list --namespace taskflow
+helm history taskflow --namespace taskflow
+helm rollback taskflow 1 --namespace taskflow
 ```
 
 ## Example task

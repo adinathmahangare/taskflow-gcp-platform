@@ -1,0 +1,24 @@
+image:
+  repository: asia-south1-docker.pkg.dev/project-577cb86a-a8ac-44b1-8f0/taskflow-images/taskflow-api
+  tag: latest
+  pullPolicy: Always
+
+api:
+  replicaCount: 1
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+
+database:
+  existingSecret: taskflow-database
+  image: postgres:16-alpine
+  service:
+    port: 5432
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi

@@ -57,6 +57,16 @@ TaskFlow is a FastAPI application built incrementally to demonstrate platform-en
 - Used `helm lint`, `helm template`, and `helm upgrade --install` for chart validation and deployment.
 - Kept database credentials external to the chart through an existing Kubernetes Secret.
 
+### Sprint 7: CI/CD automation with GitHub Actions
+
+- Automated the build-push-deploy flow with a GitHub Actions workflow at `.github/workflows/ci-cd.yml`.
+- Added a `test` job that installs dependencies and runs the test suite before any deployment step executes.
+- Added a `build-and-push` job that builds the Docker image and pushes it to Artifact Registry, tagged with both the Git SHA and `latest`.
+- Added a `deploy` job that authenticates to GKE and runs `helm upgrade --install`, pinning the release to the freshly built image tag.
+- Replaced long-lived service account JSON keys with Workload Identity Federation for keyless, short-lived authentication to Google Cloud.
+- Gated the deploy job behind a GitHub Environment (`production`) to allow an optional manual-approval step before releasing to GKE.
+- Verified the pipeline end-to-end: a push to `main` triggers tests, an image build/push, and a Helm-managed rollout without any manual `gcloud`, `docker`, or `helm` commands.
+
 ## Prerequisites
 
 - Python 3.12 or later
@@ -282,3 +292,67 @@ Send this JSON body to `POST /tasks` in Swagger:
   "description": "Complete Sprint 2"
 }
 ```
+
+## Automated deployment with GitHub Actions
+
+[#automated-deployment-with-github-actions](#automated-deployment-with-github-actions)
+
+Every push to `main` runs the full pipeline: test → build & push the image to Artifact Registry → deploy to GKE with Helm. The workflow lives at `.github/workflows/ci-cd.yml`.
+
+### One-time setup
+
+Create a dedicated service account for CI/CD and grant it the minimum roles needed:
+
+```
+gcloud iam service-accounts create github-actions-ci \
+  --project=PROJECT_ID \
+  --display-name="GitHub Actions CI/CD"
+
+gcloud projects add-iam-policy-binding PROJECT_ID \
+  --member="serviceAccount:github-actions-ci@PROJECT_ID.iam.gserviceaccount.com" \
+  --role="roles/artifactregistry.writer"
+
+gcloud projects add-iam-policy-binding PROJECT_ID \
+  --member="serviceAccount:github-actions-ci@PROJECT_ID.iam.gserviceaccount.com" \
+  --role="roles/container.developer"
+```
+
+Configure Workload Identity Federation so GitHub Actions can authenticate without a downloadable key:
+
+```
+gcloud iam workload-identity-pools create "github-pool" \
+  --project=PROJECT_ID --location="global"
+
+gcloud iam workload-identity-pools providers create-oidc "github-provider" \
+  --project=PROJECT_ID --location="global" \
+  --workload-identity-pool="github-pool" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
+  --attribute-condition="assertion.repository=='adinathmahangare/taskflow-gcp-platform'" \
+  --issuer-uri="https://token.actions.githubusercontent.com"
+
+gcloud iam service-accounts add-iam-policy-binding \
+  "github-actions-ci@PROJECT_ID.iam.gserviceaccount.com" \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="principalSet://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github-pool/attribute.repository/adinathmahangare/taskflow-gcp-platform"
+```
+
+Add these repository secrets under **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+| --- | --- |
+| `GCP_PROJECT_ID` | Google Cloud project ID |
+| `WIF_PROVIDER` | Full Workload Identity provider resource name |
+| `WIF_SERVICE_ACCOUNT` | `github-actions-ci@PROJECT_ID.iam.gserviceaccount.com` |
+
+### Triggering a deployment
+
+```
+git push origin main
+```
+
+Or trigger manually from the **Actions** tab using the `workflow_dispatch` event. Progress and logs are visible under **Actions → CI-CD Pipeline**.
+
+The pipeline assumes the GKE cluster (`enable_gke = true`) and the `taskflow-database` Secret already exist, matching the manual setup described in [Deploy to GKE](#deploy-to-gke) and [Deploy with Helm](#deploy-with-helm).
+
+
+

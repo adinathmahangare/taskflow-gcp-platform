@@ -6,6 +6,8 @@ metadata:
     {{- include "taskflow.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.api.replicaCount }}
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "taskflow.selectorLabels" . | nindent 6 }}

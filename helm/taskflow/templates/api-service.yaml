@@ -5,6 +5,8 @@ metadata:
   labels:
     {{- include "taskflow.labels" . | nindent 4 }}
 spec:
+  strategy:
+    type: Recreate
   type: {{ .Values.api.service.type }}
   ports:
     - name: http

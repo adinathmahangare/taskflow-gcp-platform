@@ -124,6 +124,16 @@ jobs:
         with:
           version: v3.15.0
 
+      - name: Create database secret
+        run: |
+          kubectl create secret generic taskflow-database \
+            --namespace ${{ env.NAMESPACE }} \
+            --from-literal=POSTGRES_DB=${{ secrets.DB_NAME }} \
+            --from-literal=POSTGRES_USER=${{ secrets.DB_USER }} \
+            --from-literal=POSTGRES_PASSWORD=${{ secrets.DB_PASSWORD }} \
+            --from-literal=DATABASE_URL='postgresql+psycopg://${{ secrets.DB_USER }}:${{ secrets.DB_PASSWORD }}@taskflow-postgres:5432/${{ secrets.DB_NAME }}' \
+            --dry-run=client -o yaml | kubectl apply -f -
+
       - name: Deploy with Helm
         run: |
           helm upgrade --install taskflow helm/taskflow \

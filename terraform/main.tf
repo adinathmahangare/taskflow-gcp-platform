@@ -3,6 +3,8 @@ locals {
     "artifactregistry.googleapis.com",
     "container.googleapis.com",
     "compute.googleapis.com",
+    "logging.googleapis.com",
+    "monitoring.googleapis.com",
   ])
 }
 
@@ -90,11 +92,17 @@ resource "google_container_cluster" "taskflow" {
   }
 
   logging_config {
-    enable_components = ["SYSTEM_COMPONENTS"]
+    enable_components = [
+      "SYSTEM_COMPONENTS",
+      "WORKLOADS"
+    ]
   }
 
   monitoring_config {
-    enable_components = ["SYSTEM_COMPONENTS"]
+    enable_components = [
+      "SYSTEM_COMPONENTS",
+      "WORKLOADS"
+    ]
   }
 
   depends_on = [google_project_service.required]

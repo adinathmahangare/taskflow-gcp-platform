@@ -93,15 +93,13 @@ resource "google_container_cluster" "taskflow" {
 
   logging_config {
     enable_components = [
-      "SYSTEM_COMPONENTS",
-      "WORKLOADS"
+      "SYSTEM_COMPONENTS"
     ]
   }
 
   monitoring_config {
     enable_components = [
-      "SYSTEM_COMPONENTS",
-      "WORKLOADS"
+      "SYSTEM_COMPONENTS"
     ]
   }
 

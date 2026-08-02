@@ -67,6 +67,17 @@ TaskFlow is a FastAPI application built incrementally to demonstrate platform-en
 - Gated the deploy job behind a GitHub Environment (`production`) to allow an optional manual-approval step before releasing to GKE.
 - Verified the pipeline end-to-end: a push to `main` triggers tests, an image build/push, and a Helm-managed rollout without any manual `gcloud`, `docker`, or `helm` commands.
 
+### Sprint 8: Monitoring & Observability
+
+- Enabled Google Cloud Logging for Kubernetes workloads (`SYSTEM_COMPONENTS` and `WORKLOADS`) through Terraform.
+- Collected FastAPI and PostgreSQL container logs in Google Cloud Logs Explorer.
+- Built a centralized Google Cloud Monitoring dashboard for TaskFlow.
+- Monitored Kubernetes node CPU and memory utilization.
+- Monitored API and PostgreSQL container CPU and memory usage.
+- Configured log-based monitoring for application troubleshooting.
+- Created alerting policies for infrastructure resource utilization and application failures.
+- Used only Google Cloud's managed Monitoring and Logging services, avoiding self-managed Prometheus or Grafana to keep the solution simple and cost-effective.
+
 ## Prerequisites
 
 - Python 3.12 or later
@@ -353,6 +364,77 @@ git push origin main
 Or trigger manually from the **Actions** tab using the `workflow_dispatch` event. Progress and logs are visible under **Actions → CI-CD Pipeline**.
 
 The pipeline assumes the GKE cluster (`enable_gke = true`) and the `taskflow-database` Secret already exist, matching the manual setup described in [Deploy to GKE](#deploy-to-gke) and [Deploy with Helm](#deploy-with-helm).
+
+
+## Monitoring & Observability
+
+TaskFlow uses Google Cloud's native Monitoring and Logging services to observe
+application health without deploying additional monitoring infrastructure.
+
+### Features
+
+- Google Cloud Logging for Kubernetes workloads
+- Google Cloud Monitoring dashboards
+- Infrastructure and application metrics
+- Email alert notifications
+- Log-based troubleshooting
+- Managed Prometheus enabled for future application metrics
+
+### Dashboard
+
+The TaskFlow Monitoring Dashboard contains:
+
+- Node CPU Utilization
+- Node Memory Utilization
+- API Container CPU Utilization
+- API Container Memory Usage
+- PostgreSQL CPU Utilization
+- PostgreSQL Memory Usage
+- Pod Ready Latency
+- Network Traffic
+
+The dashboard provides a real-time overview of both the Kubernetes cluster and
+the running TaskFlow application.
+
+### Alert Policies
+
+The following alert policies are configured:
+
+| Alert | Purpose |
+| ------ | ------- |
+| High Node CPU | Node CPU utilization exceeds 80% for 5 minutes |
+| High Node Memory | Node memory utilization exceeds 80% for 5 minutes |
+| API High CPU | FastAPI container CPU request utilization exceeds 80% |
+| API High Memory | FastAPI container memory usage exceeds the configured threshold |
+| CrashLoopBackOff | Sends an alert when Kubernetes reports CrashLoopBackOff or container restart failures |
+
+Alerts use Google Cloud Monitoring notification channels and send email
+notifications whenever a policy is triggered.
+
+### View Application Logs
+
+Application logs can be viewed in **Logs Explorer** using:
+
+```
+resource.type="k8s_container"
+resource.labels.cluster_name="taskflow-gke"
+resource.labels.namespace_name="taskflow"
+```
+
+This displays FastAPI application logs, PostgreSQL logs, Kubernetes events,
+and health check requests.
+
+### Cost Optimization
+
+To minimize Google Cloud costs:
+
+- GKE can be disabled by setting `enable_gke = false` in `terraform.tfvars`.
+- Monitoring dashboards and alert policies remain available and automatically
+  resume collecting data after the cluster is recreated.
+- Artifact Registry, VPC resources, and Terraform configuration remain intact.
+
+This allows infrastructure costs to remain low while preserving the monitoring
+configuration.
 
 
 

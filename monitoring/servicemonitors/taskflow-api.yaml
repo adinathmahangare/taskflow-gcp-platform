@@ -1,0 +1,23 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+
+metadata:
+  name: taskflow-api
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/instance: monitoring
+
+spec:
+  namespaceSelector:
+    matchNames:
+      - taskflow
+
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: taskflow
+      app.kubernetes.io/instance: taskflow
+
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

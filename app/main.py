@@ -8,12 +8,17 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Task
 from app.schemas import TaskCreate, TaskRead, TaskUpdate
-
+from prometheus_fastapi_instrumentator import Instrumentator
 
 app = FastAPI(
     title="TaskFlow API",
     description="API for managing TaskFlow tasks.",
     version="0.2.0",
+)
+
+Instrumentator().instrument(app).expose(
+    app,
+    include_in_schema=False,
 )
 
 DatabaseSession = Annotated[Session, Depends(get_db)]

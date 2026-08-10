@@ -1,0 +1,16 @@
+coreDns:
+  enabled: false
+
+kubeDns:
+  enabled: true
+
+  service:
+    dnsmasq:
+      port: 10054
+      targetPort: 10054
+    skydns:
+      port: 10055
+      targetPort: 10055
+
+  serviceMonitor:
+    enabled: true

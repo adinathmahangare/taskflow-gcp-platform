@@ -4,3 +4,15 @@ resources:
   - namespace.yaml
   - postgres.yaml
   - api.yaml
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: taskflow-database
+  namespace: taskflow
+type: Opaque
+stringData:
+  POSTGRES_DB: taskflow
+  POSTGRES_USER: taskflow
+  POSTGRES_PASSWORD: changeme
+  DATABASE_URL: postgresql://taskflow:changeme@taskflow-postgres:5432/taskflow

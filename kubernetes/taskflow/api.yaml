@@ -25,7 +25,7 @@ spec:
                 name: taskflow-database
       containers:
         - name: api
-          image: asia-south1-docker.pkg.dev/project-577cb86a-a8ac-44b1-8f0/taskflow-images/taskflow-api:latest
+          image: asia-south1-docker.pkg.dev/project-577cb86a-a8ac-44b1-8f0/taskflow-images/taskflow-api:v1.0.0
           command:
             - sh
             - -c
@@ -49,8 +49,12 @@ spec:
             periodSeconds: 20
           resources:
             requests:
-              cpu: 100m
+              cpu: 250m
               memory: 256Mi
+
+              limits:
+                cpu: 500m
+                memory: 512Mi
 ---
 apiVersion: v1
 kind: Service

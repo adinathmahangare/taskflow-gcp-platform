@@ -1,0 +1,304 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+
+metadata:
+  name: taskflow-alerts
+  namespace: monitoring
+
+  labels:
+    release: monitoring
+
+spec:
+  groups:
+
+    # ============================================================
+    # TaskFlow API Alerts
+    # ============================================================
+
+    - name: taskflow-api
+      interval: 30s
+
+      rules:
+
+        # --------------------------------------------------------
+        # 1. API DOWN
+        # --------------------------------------------------------
+        - alert: TaskFlowAPIDown
+
+          expr: |
+            up{job="taskflow-api"} == 0
+            OR
+            absent(up{job="taskflow-api"}) == 1
+
+          for: 2m
+
+          labels:
+            severity: critical
+            service: taskflow-api
+            environment: production
+
+          annotations:
+            summary: "TaskFlow API is down"
+            description: "TaskFlow API has been unavailable for more than 2 minutes."
+
+
+        # --------------------------------------------------------
+        # 2. API HIGH CPU
+        # --------------------------------------------------------
+        - alert: TaskFlowAPIHighCPU
+
+          expr: |
+            (
+              sum(
+                rate(
+                  container_cpu_usage_seconds_total{
+                    namespace="taskflow",
+                    pod=~"taskflow-api-.*",
+                    container="api"
+                  }[5m]
+                )
+              )
+              /
+              sum(
+                kube_pod_container_resource_requests{
+                  namespace="taskflow",
+                  pod=~"taskflow-api-.*",
+                  container="api",
+                  resource="cpu",
+                  unit="core"
+                }
+              )
+            ) > 0.80
+
+          for: 5m
+
+          labels:
+            severity: warning
+            service: taskflow-api
+            environment: production
+
+          annotations:
+            summary: "TaskFlow API high CPU usage"
+            description: "TaskFlow API CPU usage has exceeded 80% of its requested CPU for more than 5 minutes."
+
+
+        # --------------------------------------------------------
+        # 3. API HIGH MEMORY
+        # --------------------------------------------------------
+        - alert: TaskFlowAPIHighMemory
+
+          expr: |
+            (
+              sum(
+                container_memory_working_set_bytes{
+                  namespace="taskflow",
+                  pod=~"taskflow-api-.*",
+                  container="api"
+                }
+              )
+              /
+              sum(
+                kube_pod_container_resource_limits{
+                  namespace="taskflow",
+                  pod=~"taskflow-api-.*",
+                  container="api",
+                  resource="memory",
+                  unit="byte"
+                }
+              )
+            ) > 0.80
+
+          for: 5m
+
+          labels:
+            severity: warning
+            service: taskflow-api
+            environment: production
+
+          annotations:
+            summary: "TaskFlow API high memory usage"
+            description: "TaskFlow API memory usage has exceeded 80% of its memory limit for more than 5 minutes."
+
+
+        # --------------------------------------------------------
+        # 4. HIGH HTTP ERROR RATE
+        # --------------------------------------------------------
+        - alert: TaskFlowAPIHighErrorRate
+
+          expr: |
+            (
+              sum(
+                rate(
+                  http_requests_total{
+                    job="taskflow-api",
+                    status=~"5.."
+                  }[5m]
+                )
+              )
+              /
+              sum(
+                rate(
+                  http_requests_total{
+                    job="taskflow-api"
+                  }[5m]
+                )
+              )
+            ) > 0.05
+
+          for: 5m
+
+          labels:
+            severity: critical
+            service: taskflow-api
+            environment: production
+
+          annotations:
+            summary: "TaskFlow API high HTTP 5xx error rate"
+            description: "More than 5% of TaskFlow API requests have returned HTTP 5xx responses during the last 5 minutes."
+
+
+        # --------------------------------------------------------
+        # 5. HIGH API LATENCY
+        # --------------------------------------------------------
+        - alert: TaskFlowAPIHighLatency
+
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum(
+                rate(
+                  http_request_duration_highr_seconds_bucket{
+                    job="taskflow-api"
+                  }[5m]
+                )
+              ) by (le)
+            ) > 1
+
+          for: 5m
+
+          labels:
+            severity: warning
+            service: taskflow-api
+            environment: production
+
+          annotations:
+            summary: "TaskFlow API high latency"
+            description: "The TaskFlow API 95th percentile request latency has exceeded 1 second for more than 5 minutes."
+
+
+        # --------------------------------------------------------
+        # 6. API POD NOT READY
+        # --------------------------------------------------------
+        - alert: TaskFlowAPIPodNotReady
+
+          expr: |
+            kube_deployment_status_replicas_available{
+              namespace="taskflow",
+              deployment="taskflow-api"
+            }
+            <
+            kube_deployment_spec_replicas{
+              namespace="taskflow",
+              deployment="taskflow-api"
+            }
+
+          for: 5m
+
+          labels:
+            severity: critical
+            service: taskflow-api
+            environment: production
+
+          annotations:
+            summary: "TaskFlow API pod is not ready"
+            description: "The TaskFlow API deployment has fewer available replicas than desired for more than 5 minutes."
+
+
+        # --------------------------------------------------------
+        # 7. API POD RESTARTING
+        # --------------------------------------------------------
+        - alert: TaskFlowAPIPodRestarting
+
+          expr: |
+            increase(
+              kube_pod_container_status_restarts_total{
+                namespace="taskflow",
+                pod=~"taskflow-api-.*",
+                container="api"
+              }[15m]
+            ) > 2
+
+          for: 5m
+
+          labels:
+            severity: warning
+            service: taskflow-api
+            environment: production
+
+          annotations:
+            summary: "TaskFlow API pod is restarting"
+            description: "A TaskFlow API container has restarted more than twice during the last 15 minutes."
+
+
+    # ============================================================
+    # PostgreSQL Alerts
+    # ============================================================
+
+    - name: taskflow-postgres
+      interval: 30s
+
+      rules:
+
+        # --------------------------------------------------------
+        # 8. POSTGRESQL DOWN
+        # --------------------------------------------------------
+        - alert: TaskFlowPostgresDown
+
+          expr: |
+            kube_deployment_status_replicas_available{
+              namespace="taskflow",
+              deployment="taskflow-postgres"
+            } < 1
+            OR
+            absent(
+              kube_deployment_status_replicas_available{
+                namespace="taskflow",
+                deployment="taskflow-postgres"
+              }
+            ) == 1
+
+          for: 2m
+
+          labels:
+            severity: critical
+            service: taskflow-postgres
+            environment: production
+
+          annotations:
+            summary: "TaskFlow PostgreSQL is down"
+            description: "The TaskFlow PostgreSQL deployment has no available replicas for more than 2 minutes."
+
+
+        # --------------------------------------------------------
+        # 9. POSTGRESQL POD RESTARTING
+        # --------------------------------------------------------
+        - alert: TaskFlowPostgresPodRestarting
+
+          expr: |
+            increase(
+              kube_pod_container_status_restarts_total{
+                namespace="taskflow",
+                pod=~"taskflow-postgres-.*"
+              }[15m]
+            ) > 2
+
+          for: 5m
+
+          labels:
+            severity: warning
+            service: taskflow-postgres
+            environment: production
+
+          annotations:
+            summary: "TaskFlow PostgreSQL pod is restarting"
+            description: "The TaskFlow PostgreSQL container has restarted more than twice during the last 15 minutes."
